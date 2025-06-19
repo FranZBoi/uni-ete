@@ -1,0 +1,20 @@
+services:
+  db:
+    image: mysql:latest
+    ports:
+      - 3306:3306
+    environment:
+      - MYSQL_ROOT_PASSWORD=1234
+      - MYSQL_DATABASE=database
+      - MYSQL_USER=api
+      - MYSQL_PASSWORD=1234
+    networks:
+      - db
+  phpmyadmin:
+    image: phpmyadmin:latest
+    ports:
+      - 8080:80
+    networks:
+      - db
+networks:
+  db:
