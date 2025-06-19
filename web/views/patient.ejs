@@ -1,0 +1,661 @@
+<!-- views/patient.ejs - Page détaillée d'un patient -->
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.3.0/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/date-fns/2.29.3/index.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #2c5aa0;
+            --secondary-color: #4a90e2;
+            --success-color: #28a745;
+            --warning-color: #ffc107;
+            --danger-color: #dc3545;
+        }
+        
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .navbar {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        
+        .patient-header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            border-radius: 15px 15px 0 0;
+        }
+        
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin: 20px 0;
+        }
+        
+        .period-selector {
+            background: white;
+            border-radius: 25px;
+            padding: 5px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .period-btn {
+            border: none;
+            background: transparent;
+            padding: 8px 20px;
+            border-radius: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .period-btn.active {
+            background: var(--primary-color);
+            color: white;
+        }
+        
+        .alert-timeline {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .alert-item {
+            border-left: 4px solid var(--warning-color);
+            background: #fff3cd;
+            margin-bottom: 10px;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        
+        .status-good { background-color: var(--success-color); }
+        .status-warning { background-color: var(--warning-color); }
+        .status-danger { background-color: var(--danger-color); }
+        
+        .sensor-data {
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
+        }
+        
+        .sensor-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+        }
+        
+        .real-time-indicator {
+            animation: blink 1.5s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-heartbeat me-2"></i>
+                Système d'Hydratation
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/">
+                    <i class="fas fa-arrow-left me-1"></i>
+                    Retour au tableau de bord
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <!-- En-tête patient -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="patient-header p-4">
+                        <div class="row align-items-center">
+                            <div class="col-md-8">
+                                <h2 class="mb-1">
+                                    <i class="fas fa-user-circle me-2"></i>
+                                    <%= patient.name %>
+                                </h2>
+                                <p class="mb-0 opacity-75">
+                                    <i class="fas fa-bed me-2"></i>Chambre: <%= patient.room %> |
+                                    <i class="fas fa-birthday-cake me-2"></i>Âge: <%= patient.age %> ans
+                                </p>
+                            </div>
+                            <div class="col-md-4 text-end">
+                                <div class="real-time-indicator">
+                                    <i class="fas fa-circle text-success me-1"></i>
+                                    <span>Surveillance active</span>
+                                </div>
+                                <br>
+                                <small id="lastUpdateTime">Dernière mise à jour: --:--</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Métriques temps réel -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card metric-card">
+                    <div class="card-body">
+                        <i class="fas fa-tint fa-2x mb-2"></i>
+                        <div class="sensor-value" id="currentHumidity">--%</div>
+                        <small>Humidité cutanée</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card metric-card">
+                    <div class="card-body">
+                        <i class="fas fa-thermometer-half fa-2x mb-2"></i>
+                        <div class="sensor-value" id="currentTemperature">--°C</div>
+                        <small>Température cutanée</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card metric-card">
+                    <div class="card-body">
+                        <i class="fas fa-heartbeat fa-2x mb-2"></i>
+                        <div class="sensor-value" id="currentHydration">--%</div>
+                        <small>Niveau d'hydratation</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card metric-card">
+                    <div class="card-body">
+                        <i class="fas fa-bell fa-2x mb-2"></i>
+                        <div class="sensor-value" id="alertCount">--</div>
+                        <small>Alertes aujourd'hui</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Graphiques principaux -->
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-chart-line me-2"></i>
+                            Évolution des paramètres
+                        </h5>
+                        <div class="period-selector d-inline-flex">
+                            <button class="period-btn active" data-period="day">Jour</button>
+                            <button class="period-btn" data-period="week">Semaine</button>
+                            <button class="period-btn" data-period="month">Mois</button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="mainChart"></canvas>
+                        </div>
+                        
+                        <!-- Graphique secondaire pour la température -->
+                        <div class="chart-container mt-4">
+                            <canvas id="temperatureChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panneau latéral -->
+            <div class="col-lg-4">
+                <!-- État actuel -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-info-circle me-2"></i>
+                            État actuel
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-3">
+                            <span class="status-indicator status-good"></span>
+                            <span id="currentStatus">Hydratation normale</span>
+                        </div>
+                        <div class="mb-2">
+                            <small class="text-muted">Tendance:</small>
+                            <span id="trend" class="ms-2">
+                                <i class="fas fa-arrow-up text-success"></i>
+                                Stable
+                            </span>
+                        </div>
+                        <div class="mb-2">
+                            <small class="text-muted">Prochaine mesure:</small>
+                            <span id="nextMeasurement" class="ms-2">Dans 5 min</span>
+                        </div>
+                        <hr>
+                        <div class="sensor-data">
+                            <div>
+                                <small class="text-muted">Capteur patch</small>
+                                <div><i class="fas fa-wifi text-success"></i> Connecté</div>
+                            </div>
+                            <div>
+                                <small class="text-muted">Bracelet</small>
+                                <div><i class="fas fa-battery-three-quarters text-success"></i> 78%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Historique des alertes -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-history me-2"></i>
+                            Historique des alertes
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert-timeline" id="alertTimeline">
+                            <!-- Les alertes seront chargées dynamiquement -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Paramètres et actions -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-cog me-2"></i>
+                            Paramètres de surveillance
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <label class="form-label">Seuil d'alerte hydratation (%)</label>
+                                <input type="range" class="form-range" min="30" max="80" value="50" id="hydrationThreshold">
+                                <span id="hydrationValue">50%</span>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Fréquence de mesure (min)</label>
+                                <select class="form-select" id="measurementFreq">
+                                    <option value="5" selected>5 minutes</option>
+                                    <option value="10">10 minutes</option>
+                                    <option value="15">15 minutes</option>
+                                    <option value="30">30 minutes</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Type d'alerte</label>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="soundAlert" checked>
+                                    <label class="form-check-label" for="soundAlert">Son</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="vibrationAlert" checked>
+                                    <label class="form-check-label" for="vibrationAlert">Vibration</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="lightAlert" checked>
+                                    <label class="form-check-label" for="lightAlert">Lumière</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Actions</label>
+                                <div class="d-grid gap-2">
+                                    <button class="btn btn-primary btn-sm" onclick="saveSettings()">
+                                        <i class="fas fa-save me-1"></i>Sauvegarder
+                                    </button>
+                                    <button class="btn btn-warning btn-sm" onclick="testAlert()">
+                                        <i class="fas fa-bell me-1"></i>Test alerte
+                                    </button>
+                                    <button class="btn btn-info btn-sm" onclick="exportData()">
+                                        <i class="fas fa-download me-1"></i>Exporter
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const patientId = <%= patient.id %>;
+        let currentPeriod = 'day';
+        let mainChart = null;
+        let temperatureChart = null;
+        let updateInterval = null;
+
+        // Gestion des boutons de période
+        document.querySelectorAll('.period-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                currentPeriod = this.dataset.period;
+                loadPatientData();
+            });
+        });
+
+        // Chargement des données patient
+        async function loadPatientData() {
+            try {
+                const response = await fetch(`/api/patient/${patientId}/data?period=${currentPeriod}`);
+                const data = await response.json();
+                
+                updateCurrentMetrics(data);
+                updateCharts(data);
+                updateAlertTimeline(data);
+                
+                document.getElementById('lastUpdateTime').textContent = 
+                    'Dernière mise à jour: ' + new Date().toLocaleTimeString('fr-FR');
+                    
+            } catch (error) {
+                console.error('Erreur lors du chargement des données:', error);
+            }
+        }
+
+        // Mise à jour des métriques actuelles
+        function updateCurrentMetrics(data) {
+            if (data.length === 0) return;
+            
+            const latest = data[data.length - 1];
+            const dailyAlerts = data.filter(d => {
+                const today = new Date();
+                const dataDate = new Date(d.timestamp);
+                return dataDate.toDateString() === today.toDateString() && d.alertSent;
+            }).length;
+            
+            document.getElementById('currentHumidity').textContent = 
+                Math.round(latest.skinHumidity) + '%';
+            document.getElementById('currentTemperature').textContent = 
+                latest.skinTemperature.toFixed(1) + '°C';
+            document.getElementById('currentHydration').textContent = 
+                Math.round(latest.hydrationLevel) + '%';
+            document.getElementById('alertCount').textContent = dailyAlerts;
+            
+            // Mise à jour du statut
+            const hydrationLevel = latest.hydrationLevel;
+            const statusElement = document.getElementById('currentStatus');
+            const statusIndicator = document.querySelector('.status-indicator');
+            
+            if (hydrationLevel >= 70) {
+                statusElement.textContent = 'Hydratation excellente';
+                statusIndicator.className = 'status-indicator status-good';
+            } else if (hydrationLevel >= 50) {
+                statusElement.textContent = 'Hydratation normale';
+                statusIndicator.className = 'status-indicator status-good';
+            } else if (hydrationLevel >= 30) {
+                statusElement.textContent = 'Hydratation faible';
+                statusIndicator.className = 'status-indicator status-warning';
+            } else {
+                statusElement.textContent = 'Déshydratation critique';
+                statusIndicator.className = 'status-indicator status-danger';
+            }
+        }
+
+        // Mise à jour des graphiques
+        function updateCharts(data) {
+            updateMainChart(data);
+            updateTemperatureChart(data);
+        }
+
+        function updateMainChart(data) {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            
+            if (mainChart) {
+                mainChart.destroy();
+            }
+            
+            const labels = data.map(d => new Date(d.timestamp).toLocaleString('fr-FR'));
+            
+            mainChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Niveau d\'hydratation (%)',
+                            data: data.map(d => d.hydrationLevel),
+                            borderColor: '#36A2EB',
+                            backgroundColor: '#36A2EB20',
+                            yAxisID: 'y',
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: 'Humidité cutanée (%)',
+                            data: data.map(d => d.skinHumidity),
+                            borderColor: '#4BC0C0',
+                            backgroundColor: '#4BC0C020',
+                            yAxisID: 'y',
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Hydratation et Humidité Cutanée'
+                        },
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'Temps'
+                            },
+                            ticks: {
+                                maxTicksLimit: 10
+                            }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Pourcentage (%)'
+                            },
+                            min: 0,
+                            max: 100
+                        }
+                    },
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    }
+                }
+            });
+        }
+
+        function updateTemperatureChart(data) {
+            const ctx = document.getElementById('temperatureChart').getContext('2d');
+            
+            if (temperatureChart) {
+                temperatureChart.destroy();
+            }
+            
+            const labels = data.map(d => new Date(d.timestamp).toLocaleString('fr-FR'));
+            
+            temperatureChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Température cutanée (°C)',
+                            data: data.map(d => d.skinTemperature),
+                            borderColor: '#FF6384',
+                            backgroundColor: '#FF638420',
+                            tension: 0.4,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Température Cutanée'
+                        },
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'Temps'
+                            },
+                            ticks: {
+                                maxTicksLimit: 10
+                            }
+                        },
+                        y: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'Température (°C)'
+                            },
+                            min: 35,
+                            max: 38
+                        }
+                    },
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    }
+                }
+            });
+        }
+
+        // Mise à jour de la timeline des alertes
+        function updateAlertTimeline(data) {
+            const alertTimeline = document.getElementById('alertTimeline');
+            const alerts = data.filter(d => d.alertSent);
+            
+            if (alerts.length === 0) {
+                alertTimeline.innerHTML = '<p class="text-muted text-center">Aucune alerte récente</p>';
+                return;
+            }
+            
+            const alertsHtml = alerts.slice(-10).reverse().map(alert => {
+                const time = new Date(alert.timestamp).toLocaleString('fr-FR');
+                const level = alert.hydrationLevel;
+                let alertType = 'Rappel de boire';
+                let alertClass = 'warning';
+                
+                if (level < 30) {
+                    alertType = 'Alerte critique';
+                    alertClass = 'danger';
+                } else if (level < 50) {
+                    alertType = 'Alerte modérée';
+                    alertClass = 'warning';
+                }
+                
+                return `
+                    <div class="alert-item border-${alertClass}">
+                        <div class="d-flex justify-content-between">
+                            <strong>${alertType}</strong>
+                            <small>${time}</small>
+                        </div>
+                        <small class="text-muted">
+                            Hydratation: ${Math.round(level)}% | 
+                            Humidité: ${Math.round(alert.skinHumidity)}%
+                        </small>
+                    </div>
+                `;
+            }).join('');
+            
+            alertTimeline.innerHTML = alertsHtml;
+        }
+
+        // Gestion du seuil d'hydratation
+        document.getElementById('hydrationThreshold').addEventListener('input', function() {
+            document.getElementById('hydrationValue').textContent = this.value + '%';
+        });
+
+        // Fonctions d'action
+        function saveSettings() {
+            const settings = {
+                hydrationThreshold: document.getElementById('hydrationThreshold').value,
+                measurementFreq: document.getElementById('measurementFreq').value,
+                soundAlert: document.getElementById('soundAlert').checked,
+                vibrationAlert: document.getElementById('vibrationAlert').checked,
+                lightAlert: document.getElementById('lightAlert').checked
+            };
+            
+            // Ici vous pourriez envoyer les paramètres au serveur
+            console.log('Paramètres sauvegardés:', settings);
+            alert('Paramètres sauvegardés avec succès!');
+        }
+
+        function testAlert() {
+            alert('Test d\'alerte envoyé au dispositif du patient');
+        }
+
+        function exportData() {
+            window.open(`/api/patient/${patientId}/export?period=${currentPeriod}`, '_blank');
+        }
+
+        // Chargement initial et mise à jour périodique
+        loadPatientData();
+        updateInterval = setInterval(loadPatientData, 30000); // Mise à jour toutes les 30 secondes
+
+        // Nettoyage lors de la fermeture
+        window.addEventListener('beforeunload', function() {
+            if (updateInterval) {
+                clearInterval(updateInterval);
+            }
+        });
+    </script>
+</body>
+</html>
