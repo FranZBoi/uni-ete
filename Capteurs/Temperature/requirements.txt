@@ -1,0 +1,2 @@
+Adafruit-Blinka==8.53.0
+adafruit-circuitpython-am2320
