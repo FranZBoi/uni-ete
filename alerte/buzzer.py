@@ -47,12 +47,13 @@ def play_note(note, duration):
     time.sleep(duration)
     pwm.ChangeDutyCycle(0)
 
-try:
-    print("Lecture de la mélodie de Mario...")
-    for note, duration in melody:
-        play_note(note, duration)
-        time.sleep(0.05)
-finally:
-    pwm.stop()
-    GPIO.cleanup()
-    print("Fin de la musique")
+def play_music():
+    try:
+        print("Lecture de la mélodie de Mario...")
+        for note, duration in melody:
+            play_note(note, duration)
+            time.sleep(0.05)
+    finally:
+        pwm.stop()
+        GPIO.cleanup()
+        print("Fin de la musique")
