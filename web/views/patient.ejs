@@ -421,7 +421,14 @@
                 // autres paramètres...
 
                 document.getElementById('measurementFreqRange').value = config.mesureFreq;
+                // Au chargement, affiche la valeur initiale
                 document.getElementById('measurementFreqLabel').textContent = config.mesureFreq + ' secondes';
+
+                // Puis ajoute l'écouteur pour mettre à jour quand on déplace le slider
+                document.getElementById('measurementFreqRange').addEventListener('input', function() {
+                document.getElementById('measurementFreqLabel').textContent = this.value + ' secondes';
+                });
+
 
                 // autres paramètres...
             })
