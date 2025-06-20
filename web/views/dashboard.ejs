@@ -1,0 +1,353 @@
+<!-- views/dashboard.ejs - Tableau de bord principal -->
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.3.0/chart.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #2c5aa0;
+            --secondary-color: #4a90e2;
+            --success-color: #28a745;
+            --warning-color: #ffc107;
+            --danger-color: #dc3545;
+        }
+        
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .navbar {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .patient-card {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .patient-card:hover {
+            background-color: #e3f2fd;
+        }
+        
+        .alert-badge {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-heartbeat me-2"></i>
+                Système d'Hydratation
+            </a>
+            <div class="navbar-nav ms-auto">
+                <span class="navbar-text">
+                    <i class="fas fa-shield-alt me-1"></i>
+                    Données sécurisées RGPD
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <!-- Statistiques générales -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card stat-card">
+                    <div class="card-body text-center">
+                        <i class="fas fa-users fa-2x mb-2"></i>
+                        <h3 id="totalPatients">-</h3>
+                        <p class="mb-0">Patients surveillés</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card">
+                    <div class="card-body text-center">
+                        <i class="fas fa-exclamation-triangle fa-2x mb-2"></i>
+                        <h3 id="activeAlerts" class="alert-badge">-</h3>
+                        <p class="mb-0">Alertes actives</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card">
+                    <div class="card-body text-center">
+                        <i class="fas fa-tint fa-2x mb-2"></i>
+                        <h3 id="avgHydration">-</h3>
+                        <p class="mb-0">Hydratation moyenne</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card">
+                    <div class="card-body text-center">
+                        <i class="fas fa-clock fa-2x mb-2"></i>
+                        <h5 id="lastUpdate">-</h5>
+                        <p class="mb-0">Dernière mise à jour</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Liste des patients -->
+            <div class="col-lg-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-list me-2"></i>
+                            Patients surveillés
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <% patients.forEach(patient => { %>
+                        <div class="patient-card p-3 mb-2 rounded border" 
+                             onclick="window.location.href='/patient/<%= patient.id %>'">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1"><%= patient.name %></h6>
+                                    <small class="text-muted">
+                                        <i class="fas fa-bed me-1"></i><%= patient.room %> | 
+                                        <i class="fas fa-birthday-cake me-1"></i><%= patient.age %> ans
+                                    </small>
+                                </div>
+                                <div class="text-end">
+                                    <span class="badge bg-success">
+                                        <i class="fas fa-heartbeat me-1"></i>
+                                        Actif
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <% }); %>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Comparaison multi-patients -->
+            <div class="col-lg-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-chart-bar me-2"></i>
+                            Comparaison patients
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label">Sélectionner les patients à comparer:</label>
+                            <select multiple class="form-select" id="patientSelect" size="5">
+                                <% patients.forEach(patient => { %>
+                                <option value="<%= patient.id %>"><%= patient.name %> - <%= patient.room %></option>
+                                <% }); %>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <div class="period-selector d-inline-flex">
+                                <button class="period-btn active" data-period="day">Jour</button>
+                                <button class="period-btn" data-period="week">Semaine</button>
+                                <button class="period-btn" data-period="month">Mois</button>
+                            </div>
+                        </div>
+                        
+                        <button class="btn btn-primary" onclick="loadComparison()">
+                            <i class="fas fa-sync me-1"></i>
+                            Comparer
+                        </button>
+                        
+                        <div class="chart-container">
+                            <canvas id="comparisonChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let comparisonChart = null;
+        let selectedPeriod = 'day';
+        
+        // Chargement des statistiques
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                
+                document.getElementById('totalPatients').textContent = stats.totalPatients;
+                document.getElementById('activeAlerts').textContent = stats.activeAlerts;
+                document.getElementById('avgHydration').textContent = stats.averageHydration + '%';
+                document.getElementById('lastUpdate').textContent = 
+                    new Date(stats.lastUpdate).toLocaleTimeString('fr-FR');
+            } catch (error) {
+                console.error('Erreur lors du chargement des statistiques:', error);
+            }
+        }
+        
+        // Gestion des boutons de période
+        document.querySelectorAll('.period-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                selectedPeriod = this.dataset.period;
+            });
+        });
+        
+        // Fonction de comparaison
+        async function loadComparison() {
+            const selectedPatients = Array.from(document.getElementById('patientSelect').selectedOptions)
+                .map(option => option.value);
+            
+            if (selectedPatients.length === 0) {
+                alert('Veuillez sélectionner au moins un patient');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/patients/compare', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        patientIds: selectedPatients,
+                        period: selectedPeriod
+                    })
+                });
+                
+                const compareData = await response.json();
+                displayComparisonChart(compareData);
+            } catch (error) {
+                console.error('Erreur lors de la comparaison:', error);
+            }
+        }
+        
+        // Affichage du graphique de comparaison
+        function displayComparisonChart(data) {
+            const ctx = document.getElementById('comparisonChart').getContext('2d');
+            
+            if (comparisonChart) {
+                comparisonChart.destroy();
+            }
+            
+            const datasets = [];
+            const colors = ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF'];
+            let colorIndex = 0;
+            
+            Object.keys(data).forEach(patientId => {
+                const patientData = data[patientId];
+                const patient = patientData.patient;
+                const measurements = patientData.data;
+                
+                // Calcul de la moyenne d'hydratation par heure
+                const hourlyData = {};
+                measurements.forEach(measurement => {
+                    const hour = new Date(measurement.timestamp).getHours();
+                    if (!hourlyData[hour]) {
+                        hourlyData[hour] = [];
+                    }
+                    hourlyData[hour].push(measurement.hydrationLevel);
+                });
+                
+                const chartData = [];
+                for (let hour = 0; hour < 24; hour++) {
+                    if (hourlyData[hour]) {
+                        const avg = hourlyData[hour].reduce((a, b) => a + b, 0) / hourlyData[hour].length;
+                        chartData.push({ x: hour, y: avg });
+                    }
+                }
+                
+                datasets.push({
+                    label: patient.name,
+                    data: chartData,
+                    borderColor: colors[colorIndex % colors.length],
+                    backgroundColor: colors[colorIndex % colors.length] + '20',
+                    fill: false,
+                    tension: 0.4
+                });
+                
+                colorIndex++;
+            });
+            
+            comparisonChart = new Chart(ctx, {
+                type: 'line',
+                data: { datasets: datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Comparaison des niveaux d\'hydratation'
+                        },
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'bottom',
+                            title: {
+                                display: true,
+                                text: 'Heure de la journée'
+                            },
+                            min: 0,
+                            max: 23,
+                            ticks: {
+                                stepSize: 2
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Niveau d\'hydratation (%)'
+                            },
+                            min: 0,
+                            max: 100
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Chargement initial
+        loadStats();
+        setInterval(loadStats, 30000); // Mise à jour toutes les 30 secondes
+    </script>
+</body>
+</html>
