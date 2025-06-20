@@ -3,6 +3,7 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { MesureModule } from "./mesure/mesure.module";
 import { DeviceModule } from "./device/device.module";
 import { TypeModule } from "./type/type.module";
+import { ConfigModule } from "./config/config.module";
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { TypeModule } from "./type/type.module";
     MesureModule,
     DeviceModule,
     TypeModule,
+    ConfigModule,
   ],
 })
 export class AppModule {}

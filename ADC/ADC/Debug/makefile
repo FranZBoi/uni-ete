@@ -41,7 +41,7 @@ main-build: ADC.axf
 ADC.axf: $(OBJS) $(USER_OBJS) makefile $(OPTIONAL_TOOL_DEPS)
 	@echo 'Building target: $@'
 	@echo 'Invoking: MCU Linker'
-	arm-none-eabi-gcc -nostdlib -L"/Users/tomandrivet/Documents/Development/Repos/gitedu.hesge.ch/2024-2025/uni-ete/DAC/ADC/Debug" -L"/Users/tomandrivet/Documents/Development/Repos/gitedu.hesge.ch/2024-2025/uni-ete/DAC/CMSIS_CORE_LPC17xx/Debug" -Xlinker -Map="ADC.map" -Xlinker --defsym=__user_heap_base=__end_bss_RAM2 -Xlinker --gc-sections -mcpu=cortex-m3 -mthumb -T "ADC_Debug.ld" -o "ADC.axf" $(OBJS) $(USER_OBJS) $(LIBS) -lMylab_lib -lCMSIS_CORE_LPC17xx
+	arm-none-eabi-gcc -nostdlib -L"/Users/tomandrivet/Documents/Development/Repos/gitedu.hesge.ch/2024-2025/uni-ete/ADC/ADC/Debug" -L"/Users/tomandrivet/Documents/Development/Repos/gitedu.hesge.ch/2024-2025/uni-ete/ADC/CMSIS_CORE_LPC17xx/Debug" -Xlinker -Map="ADC.map" -Xlinker --defsym=__user_heap_base=__end_bss_RAM2 -Xlinker --gc-sections -mcpu=cortex-m3 -mthumb -T ADC_Debug.ld -o "ADC.axf" $(OBJS) $(USER_OBJS) $(LIBS) -lMylab_lib -lCMSIS_CORE_LPC17xx
 	@echo 'Finished building target: $@'
 	@echo ' '
 

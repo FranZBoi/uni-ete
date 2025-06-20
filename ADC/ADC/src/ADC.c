@@ -24,7 +24,7 @@ int main(void) {
 
         uint8_t tx_buf[4];
         uint16_t tx_len = 0;
-        uint16_t adc_val;
+        uint16_t adc_val = 0;
 
         switch (reg_addr) {
             case REG_CHIP_ID: {
@@ -39,6 +39,7 @@ int main(void) {
 
             case REG_ADC_VALUE: {
                 adc_val = adc_read(0);
+                adc_val &= 0xFFF;
                 tx_buf[0] = (adc_val >> 8) & 0xFF;
                 tx_buf[1] = (adc_val >> 0) & 0xFF;
                 tx_len = 2;
