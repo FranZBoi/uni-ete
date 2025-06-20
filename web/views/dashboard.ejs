@@ -2,11 +2,11 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title><%= title %></title>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.3.0/chart.min.js"></script>
     <style>
         :root {
@@ -70,12 +70,6 @@
                 <i class="fas fa-heartbeat me-2"></i>
                 Système d'Hydratation
             </a>
-            <div class="navbar-nav ms-auto">
-                <span class="navbar-text">
-                    <i class="fas fa-shield-alt me-1"></i>
-                    Données sécurisées RGPD
-                </span>
-            </div>
         </div>
     </nav>
 
@@ -122,7 +116,7 @@
 
         <div class="row">
             <!-- Liste des patients -->
-            <div class="col-lg-6">
+            <div class="col-lg-12">
                 <div class="card">
                     <div class="card-header">
                         <h5 class="mb-0">
@@ -138,7 +132,6 @@
                                 <div>
                                     <h6 class="mb-1"><%= patient.name %></h6>
                                     <small class="text-muted">
-                                        <i class="fas fa-bed me-1"></i><%= patient.room %> | 
                                         <i class="fas fa-birthday-cake me-1"></i><%= patient.age %> ans
                                     </small>
                                 </div>
@@ -154,53 +147,11 @@
                     </div>
                 </div>
             </div>
-
-            <!-- Comparaison multi-patients -->
-            <div class="col-lg-6">
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="mb-0">
-                            <i class="fas fa-chart-bar me-2"></i>
-                            Comparaison patients
-                        </h5>
-                    </div>
-                    <div class="card-body">
-                        <div class="mb-3">
-                            <label class="form-label">Sélectionner les patients à comparer:</label>
-                            <select multiple class="form-select" id="patientSelect" size="5">
-                                <% patients.forEach(patient => { %>
-                                <option value="<%= patient.id %>"><%= patient.name %> - <%= patient.room %></option>
-                                <% }); %>
-                            </select>
-                        </div>
-                        
-                        <div class="mb-3">
-                            <div class="period-selector d-inline-flex">
-                                <button class="period-btn active" data-period="day">Jour</button>
-                                <button class="period-btn" data-period="week">Semaine</button>
-                                <button class="period-btn" data-period="month">Mois</button>
-                            </div>
-                        </div>
-                        
-                        <button class="btn btn-primary" onclick="loadComparison()">
-                            <i class="fas fa-sync me-1"></i>
-                            Comparer
-                        </button>
-                        
-                        <div class="chart-container">
-                            <canvas id="comparisonChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
     <script>
-        let comparisonChart = null;
-        let selectedPeriod = 'day';
-        
         // Chargement des statistiques
         async function loadStats() {
             try {
@@ -216,135 +167,7 @@
                 console.error('Erreur lors du chargement des statistiques:', error);
             }
         }
-        
-        // Gestion des boutons de période
-        document.querySelectorAll('.period-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
-                this.classList.add('active');
-                selectedPeriod = this.dataset.period;
-            });
-        });
-        
-        // Fonction de comparaison
-        async function loadComparison() {
-            const selectedPatients = Array.from(document.getElementById('patientSelect').selectedOptions)
-                .map(option => option.value);
-            
-            if (selectedPatients.length === 0) {
-                alert('Veuillez sélectionner au moins un patient');
-                return;
-            }
-            
-            try {
-                const response = await fetch('/api/patients/compare', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        patientIds: selectedPatients,
-                        period: selectedPeriod
-                    })
-                });
-                
-                const compareData = await response.json();
-                displayComparisonChart(compareData);
-            } catch (error) {
-                console.error('Erreur lors de la comparaison:', error);
-            }
-        }
-        
-        // Affichage du graphique de comparaison
-        function displayComparisonChart(data) {
-            const ctx = document.getElementById('comparisonChart').getContext('2d');
-            
-            if (comparisonChart) {
-                comparisonChart.destroy();
-            }
-            
-            const datasets = [];
-            const colors = ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF'];
-            let colorIndex = 0;
-            
-            Object.keys(data).forEach(patientId => {
-                const patientData = data[patientId];
-                const patient = patientData.patient;
-                const measurements = patientData.data;
-                
-                // Calcul de la moyenne d'hydratation par heure
-                const hourlyData = {};
-                measurements.forEach(measurement => {
-                    const hour = new Date(measurement.timestamp).getHours();
-                    if (!hourlyData[hour]) {
-                        hourlyData[hour] = [];
-                    }
-                    hourlyData[hour].push(measurement.hydrationLevel);
-                });
-                
-                const chartData = [];
-                for (let hour = 0; hour < 24; hour++) {
-                    if (hourlyData[hour]) {
-                        const avg = hourlyData[hour].reduce((a, b) => a + b, 0) / hourlyData[hour].length;
-                        chartData.push({ x: hour, y: avg });
-                    }
-                }
-                
-                datasets.push({
-                    label: patient.name,
-                    data: chartData,
-                    borderColor: colors[colorIndex % colors.length],
-                    backgroundColor: colors[colorIndex % colors.length] + '20',
-                    fill: false,
-                    tension: 0.4
-                });
-                
-                colorIndex++;
-            });
-            
-            comparisonChart = new Chart(ctx, {
-                type: 'line',
-                data: { datasets: datasets },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        title: {
-                            display: true,
-                            text: 'Comparaison des niveaux d\'hydratation'
-                        },
-                        legend: {
-                            display: true,
-                            position: 'top'
-                        }
-                    },
-                    scales: {
-                        x: {
-                            type: 'linear',
-                            position: 'bottom',
-                            title: {
-                                display: true,
-                                text: 'Heure de la journée'
-                            },
-                            min: 0,
-                            max: 23,
-                            ticks: {
-                                stepSize: 2
-                            }
-                        },
-                        y: {
-                            title: {
-                                display: true,
-                                text: 'Niveau d\'hydratation (%)'
-                            },
-                            min: 0,
-                            max: 100
-                        }
-                    }
-                }
-            });
-        }
-        
+
         // Chargement initial
         loadStats();
         setInterval(loadStats, 30000); // Mise à jour toutes les 30 secondes

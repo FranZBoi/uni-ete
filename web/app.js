@@ -4,6 +4,7 @@ const path = require('path');
 const axios = require('axios'); // Pour les appels API
 const app = express();
 const PORT = process.env.PORT || 3000;
+const cors = require('cors');
 
 // Configuration de l'API externe
 const API_BASE_URL = 'http://192.168.1.159:3000';
@@ -13,6 +14,7 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
+app.use(cors());
 
 // Cache pour les données des dispositifs (éviter trop d'appels API)
 let devicesCache = [];
@@ -80,25 +82,69 @@ async function fetchDeviceMeasurements(deviceId, hours = null) {
       });
     }
 
-    // Tri et transformation des mesures
-    filteredMeasurements = filteredMeasurements
-      .sort((a, b) => new Date(a.date) - new Date(b.date))
-      .map(measurement => {
-        const temperature = parseFloat(measurement.value);
-        return {
+    // Séparer les mesures par type et les regrouper par timestamp
+    const measurementsByTimestamp = {};
+    
+    filteredMeasurements.forEach(measurement => {
+      const timestamp = measurement.date;
+      const typeId = measurement.type.id_type;
+      const value = parseFloat(measurement.value);
+      
+      if (!measurementsByTimestamp[timestamp]) {
+        measurementsByTimestamp[timestamp] = {
           id: measurement.id_mesure,
-          timestamp: measurement.date,
+          timestamp: timestamp,
+          temperature: null,
+          skinHumidity: null
+        };
+      }
+      
+      // Type 2 = Thermometer (température)
+      // Type 1 = Humidity (humidité)
+      if (typeId === 2) {
+        measurementsByTimestamp[timestamp].temperature = value;
+      } else if (typeId === 1) {
+        measurementsByTimestamp[timestamp].skinHumidity = value;
+      }
+    });
+
+    // Convertir en tableau et calculer les valeurs dérivées
+    const processedMeasurements = Object.values(measurementsByTimestamp)
+      .filter(m => m.temperature !== null || m.skinHumidity !== null) // Garder si au moins une valeur existe
+      .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+      .map(measurement => {
+        // Si une valeur manque, utiliser une estimation basée sur l'autre
+        let temperature = measurement.temperature;
+        let skinHumidity = measurement.skinHumidity;
+        
+        // Si la température manque mais qu'on a l'humidité
+        if (temperature === null && skinHumidity !== null) {
+          temperature = estimateTemperatureFromHumidity(skinHumidity);
+        }
+        
+        // Si l'humidité manque mais qu'on a la température
+        if (skinHumidity === null && temperature !== null) {
+          skinHumidity = estimateHumidityFromTemperature(temperature);
+        }
+        
+        // Calculer le niveau d'hydratation basé sur température et humidité
+        const hydrationLevel = calculateHydrationFromTempAndHumidity(temperature, skinHumidity);
+        const alertSent = shouldTriggerAlert(temperature, skinHumidity, hydrationLevel);
+        
+        return {
+          id: measurement.id,
+          timestamp: measurement.timestamp,
           temperature: temperature,
-          skinTemperature: temperature,
-          skinHumidity: calculateHumidityFromTemp(temperature),
-          hydrationLevel: calculateHydrationFromTemp(temperature),
-          alertSent: shouldTriggerAlert(temperature)
+          skinTemperature: temperature, // Alias pour compatibilité
+          skinHumidity: skinHumidity,
+          hydrationLevel: hydrationLevel,
+          alertSent: alertSent
         };
       });
 
-    console.log(`${filteredMeasurements.length} mesures retournées${hours ? ` (filtrées sur ${hours}h)` : ''}`);
+    console.log(`${processedMeasurements.length} mesures traitées${hours ? ` (filtrées sur ${hours}h)` : ''}`);
     
-    return filteredMeasurements;
+    return processedMeasurements;
   } catch (error) {
     console.error(`Erreur lors de la récupération des mesures pour ${deviceId}:`, error.message);
     console.error('URL appelée:', `${API_BASE_URL}/mesures?filter=device||$eq||${deviceId}`);
@@ -106,33 +152,83 @@ async function fetchDeviceMeasurements(deviceId, hours = null) {
   }
 }
 
-
-// Fonctions utilitaires pour calculer les valeurs dérivées
-function calculateHumidityFromTemp(temperature) {
-  // Simulation d'humidité basée sur la température
-  // Plus la température est haute, plus l'humidité peut être faible (déshydratation)
+// Fonctions utilitaires pour estimer les valeurs manquantes
+function estimateHumidityFromTemperature(temperature) {
+  // Estimation d'humidité basée sur la température (fallback si pas de mesure d'humidité)
   const baseHumidity = 60;
-  const tempVariation = (temperature - 28) * 8; // Facteur de correction
-  const randomVariation = (Math.random() - 0.5) * 15;
+  const tempVariation = (temperature - 28) * 8;
+  const randomVariation = (Math.random() - 0.5) * 10;
   return Math.max(20, Math.min(80, baseHumidity - tempVariation + randomVariation));
 }
 
-function calculateHydrationFromTemp(temperature) {
-  // Simulation du niveau d'hydratation basé sur la température
-  // Température normale autour de 28-29°C = bon niveau d'hydratation
-  const optimalTemp = 28.5;
-  const tempDiff = Math.abs(temperature - optimalTemp);
-  const baseHydration = 75;
-  const hydrationLoss = tempDiff * 12; // Plus la température s'éloigne, plus l'hydratation baisse
-  const randomVariation = (Math.random() - 0.5) * 15;
-  
-  return Math.max(10, Math.min(100, baseHydration - hydrationLoss + randomVariation));
+function estimateTemperatureFromHumidity(humidity) {
+  // Estimation de température basée sur l'humidité (fallback si pas de mesure de température)
+  const baseTemp = 28.5;
+  const humidityVariation = (60 - humidity) / 8;
+  const randomVariation = (Math.random() - 0.5) * 2;
+  return Math.max(25, Math.min(32, baseTemp + humidityVariation + randomVariation));
 }
 
-function shouldTriggerAlert(temperature) {
-  // Déclencher une alerte si la température est anormale
-  // Seuils basés sur la température cutanée normale (27-30°C)
-  return temperature < 26 || temperature > 31 || Math.random() < 0.03; // 3% de chance d'alerte aléatoire
+function calculateHydrationFromTempAndHumidity(temperature, humidity) {
+  // Calcul amélioré du niveau d'hydratation basé sur température ET humidité
+  const optimalTemp = 28.5;
+  const optimalHumidity = 65;
+  
+  // Écart par rapport aux valeurs optimales
+  const tempDiff = Math.abs(temperature - optimalTemp);
+  const humidityDiff = Math.abs(humidity - optimalHumidity);
+  
+  // Score de base
+  let hydrationScore = 80;
+  
+  // Pénalités basées sur les écarts
+  hydrationScore -= tempDiff * 8; // Pénalité température
+  hydrationScore -= humidityDiff * 0.5; // Pénalité humidité (moins critique)
+  
+  // Bonus si les deux valeurs sont proches de l'optimal
+  if (tempDiff < 1 && humidityDiff < 10) {
+    hydrationScore += 15;
+  }
+  
+  // Variation aléatoire pour simuler les fluctuations naturelles
+  const randomVariation = (Math.random() - 0.5) * 10;
+  hydrationScore += randomVariation;
+  
+  return Math.max(10, Math.min(100, hydrationScore));
+}
+
+function shouldTriggerAlert(temperature, humidity, hydrationLevel) {
+  // Critères d'alerte basés sur plusieurs paramètres
+  const tempAlert = temperature < 26 || temperature > 31;
+  const humidityAlert = humidity < 30 || humidity > 80;
+  const hydrationAlert = hydrationLevel < 40;
+  
+  // Déclenchement si un des critères est atteint ou chance aléatoire
+  return tempAlert || humidityAlert || hydrationAlert || Math.random() < 0.02;
+}
+
+// Fonction pour générer des données de test (fallback)
+function generateTestData(hours) {
+  const data = [];
+  const now = new Date();
+  
+  for (let i = 0; i < Math.min(hours * 2, 100); i++) { // Mesures toutes les 30 minutes max
+    const timestamp = new Date(now.getTime() - (i * 30 * 60 * 1000));
+    const temperature = 27 + Math.random() * 4 + Math.sin(i * 0.1) * 2;
+    const humidity = 50 + Math.random() * 30 + Math.cos(i * 0.15) * 15;
+    
+    data.unshift({
+      id: `test-${i}`,
+      timestamp: timestamp.toISOString(),
+      temperature: temperature,
+      skinTemperature: temperature,
+      skinHumidity: humidity,
+      hydrationLevel: calculateHydrationFromTempAndHumidity(temperature, humidity),
+      alertSent: Math.random() < 0.05
+    });
+  }
+  
+  return data;
 }
 
 // Fonction pour calculer les statistiques d'un dataset
@@ -422,7 +518,7 @@ app.listen(PORT, () => {
         console.log(`${measurements.length} mesures récupérées pour le dispositif ${devices[0].serial}`);
         if (measurements.length > 0) {
           const latest = measurements[measurements.length - 1];
-          console.log(`Dernière mesure: ${latest.temperature}°C à ${latest.timestamp}`);
+          console.log(`Dernière mesure: ${latest.temperature}°C, ${latest.skinHumidity}% à ${latest.timestamp}`);
         }
       });
     }
