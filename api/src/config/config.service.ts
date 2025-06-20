@@ -5,7 +5,7 @@ import { UpdateConfigDto } from "./update-config.dto";
 export class ConfigService {
   private config: Record<string, any> = {
     seuil_hydratation: 50,
-    mesureFreq: 0.1,
+    mesureFreq: 60,
     typeAlert_sound: true,
     typeAlert_vibration: true,
     typeAlert_light: true
