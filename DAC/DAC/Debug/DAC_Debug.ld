@@ -6,7 +6,7 @@
  * Generated linker script file for LPC1769
  * Created from linkscript.ldt by FMCreateLinkLibraries
  * Using Freemarker v2.3.30
- * MCUXpresso IDE v24.12 [Build 148] [2025-01-10] on Jun 20, 2025, 7:59:36 AM
+ * MCUXpresso IDE v24.12 [Build 148] [2025-01-10] on Jun 20, 2025, 10:44:19 AM
  */
 
 INCLUDE "DAC_Debug_library.ld"
