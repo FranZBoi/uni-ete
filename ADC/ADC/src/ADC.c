@@ -21,9 +21,6 @@ int main(void) {
         uint32_t len = 0;
 
         I2C_slave_read(i2c, &reg_addr, 1, &len);
-        if (len != 1) {
-            continue;
-        }
 
         uint8_t tx_buf[4];
         uint16_t tx_len = 0;
@@ -32,10 +29,10 @@ int main(void) {
         switch (reg_addr) {
             case REG_CHIP_ID: {
                 uint32_t chip_id = 0x12345678;
-                tx_buf[0] = (chip_id >> 0) & 0xFF;
-                tx_buf[1] = (chip_id >> 8) & 0xFF;
-                tx_buf[2] = (chip_id >> 16) & 0xFF;
-                tx_buf[3] = (chip_id >> 24) & 0xFF;
+                tx_buf[0] = (chip_id >> 24) & 0xFF;
+                tx_buf[1] = (chip_id >> 16) & 0xFF;
+                tx_buf[2] = (chip_id >> 8) & 0xFF;
+                tx_buf[3] = chip_id & 0xFF;
                 tx_len = 4;
                 break;
             }
@@ -55,6 +52,7 @@ int main(void) {
         }
 
         I2C_slave_write(i2c, tx_buf, tx_len);
+        //printf("Register: %d [%d,%d,%d,%d]\n", reg_addr, tx_buf[0], tx_buf[1], tx_buf[2], tx_buf[3]);
     }
 
     return 0;

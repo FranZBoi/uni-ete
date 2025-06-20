@@ -6,7 +6,7 @@
  * Generated linker script file for LPC1769
  * Created from memory.ldt by FMCreateLinkMemory
  * Using Freemarker v2.3.30
- * MCUXpresso IDE v24.12 [Build 148] [2025-01-10] on Jun 20, 2025, 10:44:19 AM
+ * MCUXpresso IDE v24.12 [Build 148] [2025-01-10] on Jun 20, 2025, 1:35:16 PM
  */
 
 MEMORY

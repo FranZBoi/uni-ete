@@ -4,15 +4,15 @@
 
 # Add inputs and outputs from these tool invocations to the build variables 
 C_SRCS += \
-../src/DAC.c \
+../src/ADC.c \
 ../src/cr_startup_lpc175x_6x.c 
 
 C_DEPS += \
-./src/DAC.d \
+./src/ADC.d \
 ./src/cr_startup_lpc175x_6x.d 
 
 OBJS += \
-./src/DAC.o \
+./src/ADC.o \
 ./src/cr_startup_lpc175x_6x.o 
 
 
@@ -28,7 +28,7 @@ src/%.o: ../src/%.c src/subdir.mk
 clean: clean-src
 
 clean-src:
-	-$(RM) ./src/DAC.d ./src/DAC.o ./src/cr_startup_lpc175x_6x.d ./src/cr_startup_lpc175x_6x.o
+	-$(RM) ./src/ADC.d ./src/ADC.o ./src/cr_startup_lpc175x_6x.d ./src/cr_startup_lpc175x_6x.o
 
 .PHONY: clean-src
 

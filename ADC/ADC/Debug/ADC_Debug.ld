@@ -6,11 +6,11 @@
  * Generated linker script file for LPC1769
  * Created from linkscript.ldt by FMCreateLinkLibraries
  * Using Freemarker v2.3.30
- * MCUXpresso IDE v24.12 [Build 148] [2025-01-10] on Jun 20, 2025, 10:44:19 AM
+ * MCUXpresso IDE v24.12 [Build 148] [2025-01-10] on Jun 20, 2025, 1:35:16 PM
  */
 
-INCLUDE "DAC_Debug_library.ld"
-INCLUDE "DAC_Debug_memory.ld"
+INCLUDE "ADC_Debug_library.ld"
+INCLUDE "ADC_Debug_memory.ld"
 
 ENTRY(ResetISR)
 

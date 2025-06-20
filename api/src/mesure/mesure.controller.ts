@@ -7,6 +7,16 @@ import { MesureService } from "./mesure.service";
   model: { type: Mesure },
   params: {
     id_mesure: { field: "id_mesure", type: "uuid", primary: true },
+  },
+  query: {
+    join: {
+      type: {
+        eager: true,
+      },
+      device: {
+        eager: true,
+      }
+    },
   }
 })
 @Controller("mesures")

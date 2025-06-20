@@ -1,4 +1,4 @@
-src/DAC.o src/DAC.d: ../src/DAC.c \
+src/ADC.o src/ADC.d: ../src/ADC.c \
  /Users/tomandrivet/Documents/Development/Repos/gitedu.hesge.ch/2024-2025/uni-ete/DAC/CMSIS_CORE_LPC17xx/inc/LPC17xx.h \
  /Users/tomandrivet/Documents/Development/Repos/gitedu.hesge.ch/2024-2025/uni-ete/DAC/CMSIS_CORE_LPC17xx/inc/core_cm3.h \
  /Users/tomandrivet/Documents/Development/Repos/gitedu.hesge.ch/2024-2025/uni-ete/DAC/CMSIS_CORE_LPC17xx/inc/core_cmInstr.h \
