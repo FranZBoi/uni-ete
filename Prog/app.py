@@ -11,13 +11,27 @@ from bmp280 import BMP280
 SITE_URL = "http://192.168.1.159:3000/mesures"
 CONFIG_URL = "http://192.168.1.159:3000/api/config/bracelet_001"
 DEVICE_ID = "d9cabd05-4d41-11f0-b0e8-0242ac170002"
-DEFAULT_INTERVAL = 10  # en secondes
+DEFAULT_INTERVAL = 1  # en secondes
 POLLING_INTERVAL = 1   # vérifie les ordres du site toutes les 1s
+
+SLAVE_ADDRESS = 0x20
+
+def adc_read_chip_id(bus):
+    raw = bus.read_i2c_block_data(SLAVE_ADDRESS, 0xD0, 4)
+    print(f"DEBUG raw bytes: {raw!r}")
+    cid = (raw[0] << 24) | (raw[1] << 16) | (raw[2] << 8)| raw[3]
+    return cid
+
+def adc_read(bus):
+    raw = bus.read_i2c_block_data(SLAVE_ADDRESS, 0x01, 2)
+    value = (raw[0] << 8)| raw[1]
+    return value
 
 def initialize_sensors():
     bus = SMBus(1)
     bmp280 = BMP280(i2c_dev=bus, i2c_addr=0x77)
-    return {"bmp280": bmp280}
+    adc = bus
+    return {"bmp280": bmp280, "adc": adc}
 
 def get_interval_from_site():
     try:
@@ -30,8 +44,15 @@ def get_interval_from_site():
 
 def read_sensor_data(sensors):
     bmp280 = sensors["bmp280"]
+    adc_bus = sensors["adc"]
     temperature = bmp280.get_temperature()
-    humidity = None  # À compléter plus tard
+    humidity = adc_read(adc_bus)
+
+    if humidity < 0:
+        humidity = 0
+
+    humidity = humidity / 4095 * 100
+
     return {"temperature": round(temperature, 2), "humidity": humidity}
 
 def send_data_to_site(data):
