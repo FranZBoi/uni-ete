@@ -7,8 +7,8 @@
     <title><%= title %></title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.3.0/chart.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/date-fns/2.29.3/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         :root {
             --primary-color: #2c5aa0;
@@ -355,7 +355,7 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
     <script>
-        const patientId = <%= patient.id %>;
+        const patientId = "<%= patient.id %>";
         let currentPeriod = 'day';
         let mainChart = null;
         let temperatureChart = null;
@@ -373,9 +373,33 @@
 
         // Chargement des données patient
         async function loadPatientData() {
+            console.log(`Chargement des données pour le patient ${patientId}, période: ${currentPeriod}`);
+            
             try {
                 const response = await fetch(`/api/patient/${patientId}/data?period=${currentPeriod}`);
-                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(`Erreur HTTP: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                console.log('Réponse reçue:', result);
+                
+                // Gérer les deux formats de réponse
+                const data = result.data || result;
+                
+                if (!Array.isArray(data)) {
+                    console.error('Les données reçues ne sont pas un tableau:', data);
+                    return;
+                }
+                
+                console.log(`${data.length} mesures reçues`);
+                
+                if (data.length === 0) {
+                    console.warn('Aucune donnée reçue pour ce patient');
+                    showNoDataMessage();
+                    return;
+                }
                 
                 updateCurrentMetrics(data);
                 updateCharts(data);
@@ -386,7 +410,30 @@
                     
             } catch (error) {
                 console.error('Erreur lors du chargement des données:', error);
+                showErrorMessage(error.message);
             }
+        }   
+        // Affichage d'un message quand il n'y a pas de données
+        function showNoDataMessage() {
+            // Réinitialiser les métriques
+            document.getElementById('currentHumidity').textContent = 'N/A';
+            document.getElementById('currentTemperature').textContent = 'N/A';
+            document.getElementById('currentHydration').textContent = 'N/A';
+            document.getElementById('alertCount').textContent = '0';
+            
+            // Afficher un message dans les graphiques
+            const chartContainers = document.querySelectorAll('.chart-container');
+            chartContainers.forEach(container => {
+                const canvas = container.querySelector('canvas');
+                if (canvas) {
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.font = '16px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#666';
+                    ctx.fillText('Aucune donnée disponible pour cette période', canvas.width/2, canvas.height/2);
+                }
+            });
         }
 
         // Mise à jour des métriques actuelles
@@ -403,7 +450,7 @@
             document.getElementById('currentHumidity').textContent = 
                 Math.round(latest.skinHumidity) + '%';
             document.getElementById('currentTemperature').textContent = 
-                latest.skinTemperature.toFixed(1) + '°C';
+                latest.temperature.toFixed(1) + '°C';
             document.getElementById('currentHydration').textContent = 
                 Math.round(latest.hydrationLevel) + '%';
             document.getElementById('alertCount').textContent = dailyAlerts;
@@ -434,6 +481,146 @@
             updateTemperatureChart(data);
         }
 
+        function updateTemperatureChart(data) {
+            console.log("Données reçues pour le graphique température/humidité:", data.length, "points");
+            const ctx = document.getElementById('temperatureChart').getContext('2d');
+            
+            // Détruire l'ancien graphique si existant
+            if (temperatureChart) {
+                temperatureChart.destroy();
+            }
+
+            // Générer les labels et les données
+            const labels = data.map(d => new Date(d.timestamp).toLocaleString('fr-FR'));
+            const temperatures = data.map(d => d.temperature);
+            const humidities = data.map(d => d.skinHumidity);
+            
+            // Calculer les plages pour un meilleur affichage
+            const minTemp = Math.min(...temperatures);
+            const maxTemp = Math.max(...temperatures);
+            const tempRange = maxTemp - minTemp;
+            
+            const minHumidity = Math.min(...humidities);
+            const maxHumidity = Math.max(...humidities);
+            
+            // Définir des bornes adaptées
+            const tempYMin = Math.max(0, minTemp - tempRange * 0.1 - 1);
+            const tempYMax = maxTemp + tempRange * 0.1 + 1;
+            
+            console.log(`Plage température: ${minTemp.toFixed(1)}°C - ${maxTemp.toFixed(1)}°C`);
+            console.log(`Plage humidité: ${minHumidity.toFixed(1)}% - ${maxHumidity.toFixed(1)}%`);
+
+            // Créer le graphique avec deux axes Y
+            temperatureChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Température cutanée (°C)',
+                            data: temperatures,
+                            borderColor: '#FF6384',
+                            backgroundColor: '#FF638420',
+                            yAxisID: 'y-temp', // Associé à l'axe température
+                            tension: 0.4,
+                            fill: false,
+                            pointRadius: 3,
+                            pointHoverRadius: 5,
+                            borderWidth: 2
+                        },
+                        {
+                            label: 'Humidité cutanée (%)',
+                            data: humidities,
+                            borderColor: '#4BC0C0',
+                            backgroundColor: '#4BC0C020',
+                            yAxisID: 'y-humidity', // Associé à l'axe humidité
+                            tension: 0.4,
+                            fill: false,
+                            pointRadius: 3,
+                            pointHoverRadius: 5,
+                            borderWidth: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Température et Humidité Cutanées'
+                        },
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'Temps'
+                            },
+                            ticks: {
+                                maxTicksLimit: 10
+                            }
+                        },
+                        'y-temp': {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Température (°C)',
+                                color: '#FF6384'
+                            },
+                            min: tempYMin,
+                            max: tempYMax,
+                            ticks: {
+                                callback: function(value) {
+                                    return value.toFixed(1) + '°C';
+                                },
+                                color: '#FF6384'
+                            },
+                            grid: {
+                                color: '#FF638430'
+                            }
+                        },
+                        'y-humidity': {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: 'Humidité (%)',
+                                color: '#4BC0C0'
+                            },
+                            min: Math.max(0, minHumidity - 10),
+                            max: Math.min(100, maxHumidity + 10),
+                            ticks: {
+                                callback: function(value) {
+                                    return Math.round(value) + '%';
+                                },
+                                color: '#4BC0C0'
+                            },
+                            grid: {
+                                drawOnChartArea: false, // Ne pas dessiner la grille pour éviter la superposition
+                                color: '#4BC0C030'
+                            }
+                        }
+                    },
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    }
+                }
+            });
+            
+            console.log('Graphique température/humidité créé avec', temperatures.length, 'points');
+        }
+
+        // Et aussi mettre à jour le graphique principal pour ne garder que l'hydratation
         function updateMainChart(data) {
             const ctx = document.getElementById('mainChart').getContext('2d');
             
@@ -442,6 +629,11 @@
             }
             
             const labels = data.map(d => new Date(d.timestamp).toLocaleString('fr-FR'));
+            const hydrationLevels = data.map(d => d.hydrationLevel);
+            
+            // Calculer les seuils d'alerte pour l'affichage
+            const criticalThreshold = 30;
+            const warningThreshold = 50;
             
             mainChart = new Chart(ctx, {
                 type: 'line',
@@ -450,20 +642,14 @@
                     datasets: [
                         {
                             label: 'Niveau d\'hydratation (%)',
-                            data: data.map(d => d.hydrationLevel),
+                            data: hydrationLevels,
                             borderColor: '#36A2EB',
                             backgroundColor: '#36A2EB20',
-                            yAxisID: 'y',
                             tension: 0.4,
-                            fill: true
-                        },
-                        {
-                            label: 'Humidité cutanée (%)',
-                            data: data.map(d => d.skinHumidity),
-                            borderColor: '#4BC0C0',
-                            backgroundColor: '#4BC0C020',
-                            yAxisID: 'y',
-                            tension: 0.4
+                            fill: true,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            borderWidth: 3
                         }
                     ]
                 },
@@ -473,7 +659,7 @@
                     plugins: {
                         title: {
                             display: true,
-                            text: 'Hydratation et Humidité Cutanée'
+                            text: 'Niveau d\'Hydratation'
                         },
                         legend: {
                             display: true,
@@ -492,90 +678,59 @@
                             }
                         },
                         y: {
-                            type: 'linear',
                             display: true,
-                            position: 'left',
                             title: {
                                 display: true,
-                                text: 'Pourcentage (%)'
+                                text: 'Niveau d\'hydratation (%)'
                             },
                             min: 0,
-                            max: 100
+                            max: 100,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
                         }
                     },
                     interaction: {
                         mode: 'index',
                         intersect: false,
+                    },
+                    // Ajouter des lignes de seuil pour les alertes
+                    annotation: {
+                        annotations: {
+                            critical: {
+                                type: 'line',
+                                yMin: criticalThreshold,
+                                yMax: criticalThreshold,
+                                borderColor: '#dc3545',
+                                borderWidth: 2,
+                                borderDash: [5, 5],
+                                label: {
+                                    content: 'Seuil critique (30%)',
+                                    enabled: true,
+                                    position: 'end'
+                                }
+                            },
+                            warning: {
+                                type: 'line',
+                                yMin: warningThreshold,
+                                yMax: warningThreshold,
+                                borderColor: '#ffc107',
+                                borderWidth: 2,
+                                borderDash: [5, 5],
+                                label: {
+                                    content: 'Seuil d\'alerte (50%)',
+                                    enabled: true,
+                                    position: 'end'
+                                }
+                            }
+                        }
                     }
                 }
             });
         }
 
-        function updateTemperatureChart(data) {
-            const ctx = document.getElementById('temperatureChart').getContext('2d');
-            
-            if (temperatureChart) {
-                temperatureChart.destroy();
-            }
-            
-            const labels = data.map(d => new Date(d.timestamp).toLocaleString('fr-FR'));
-            
-            temperatureChart = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        {
-                            label: 'Température cutanée (°C)',
-                            data: data.map(d => d.skinTemperature),
-                            borderColor: '#FF6384',
-                            backgroundColor: '#FF638420',
-                            tension: 0.4,
-                            fill: true
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        title: {
-                            display: true,
-                            text: 'Température Cutanée'
-                        },
-                        legend: {
-                            display: true,
-                            position: 'top'
-                        }
-                    },
-                    scales: {
-                        x: {
-                            display: true,
-                            title: {
-                                display: true,
-                                text: 'Temps'
-                            },
-                            ticks: {
-                                maxTicksLimit: 10
-                            }
-                        },
-                        y: {
-                            display: true,
-                            title: {
-                                display: true,
-                                text: 'Température (°C)'
-                            },
-                            min: 35,
-                            max: 38
-                        }
-                    },
-                    interaction: {
-                        mode: 'index',
-                        intersect: false,
-                    }
-                }
-            });
-        }
 
         // Mise à jour de la timeline des alertes
         function updateAlertTimeline(data) {
