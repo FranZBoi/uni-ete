@@ -1,0 +1,11 @@
+port.c:114:17:pxPortInitialiseStack	24	static
+port.c:132:6:vPortSVCHandler	0	static
+port.c:151:6:vPortStartFirstTask	0	static
+port.c:168:15:xPortStartScheduler	8	static
+port.c:189:6:vPortEndScheduler	4	static
+port.c:196:6:vPortYieldFromISR	4	static
+port.c:203:6:vPortEnterCritical	4	static
+port.c:210:6:vPortExitCritical	4	static
+port.c:220:6:xPortPendSVHandler	0	static
+port.c:255:6:xPortSysTickHandler	16	static
+port.c:276:6:prvSetupTimerInterrupt	4	static

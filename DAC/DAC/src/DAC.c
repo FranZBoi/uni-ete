@@ -3,15 +3,17 @@
 #endif
 
 #include <cr_section_macros.h>
+#include <stdio.h>
+#include "adc.h"
 
 int main(void) {
+	adc_init(0);
 
-	LPC_SC->PCONP |= 1 << 12;
-	LPC_SC->PCLKSEL0 |= 0b11 << 24;
-	LPC_PINCON->PINSEL1 |= 0b01 << 14;
-
-	LPC_ADC->ADCR = 0x01;
-	LPC_ADC->ADCR |= 0x;
+	while (1) {
+		short value = adc_read(0);
+		printf("Value: %d\n", value);
+		for (uint32_t i = 0; i < 10000000; i++) {;}
+	}
 
     return 0;
 }

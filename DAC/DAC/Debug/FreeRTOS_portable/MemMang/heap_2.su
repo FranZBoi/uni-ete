@@ -1,0 +1,4 @@
+heap_2.c:154:7:pvPortMalloc	48	static
+heap_2.c:244:6:vPortFree	32	static
+heap_2.c:269:8:xPortGetFreeHeapSize	4	static
+heap_2.c:275:6:vPortInitialiseBlocks	4	static

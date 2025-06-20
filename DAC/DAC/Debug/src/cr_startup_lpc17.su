@@ -1,0 +1,10 @@
+cr_startup_lpc17.c:220:6:data_init	40	static
+cr_startup_lpc17.c:229:6:bss_init	24	static
+cr_startup_lpc17.c:264:1:ResetISR	24	static
+cr_startup_lpc17.c:344:6:NMI_Handler	4	static
+cr_startup_lpc17.c:352:6:HardFault_Handler	4	static
+cr_startup_lpc17.c:359:6:MemManage_Handler	4	static
+cr_startup_lpc17.c:366:6:BusFault_Handler	4	static
+cr_startup_lpc17.c:373:6:UsageFault_Handler	4	static
+cr_startup_lpc17.c:381:6:DebugMon_Handler	4	static
+cr_startup_lpc17.c:395:6:IntDefaultHandler	4	static
