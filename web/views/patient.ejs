@@ -148,7 +148,6 @@
                                     <%= patient.name %>
                                 </h2>
                                 <p class="mb-0 opacity-75">
-                                    <i class="fas fa-bed me-2"></i>Chambre: <%= patient.room %> |
                                     <i class="fas fa-birthday-cake me-2"></i>Âge: <%= patient.age %> ans
                                 </p>
                             </div>
@@ -309,13 +308,9 @@
                                 <span id="hydrationValue">50%</span>
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label">Fréquence de mesure (min)</label>
-                                <select class="form-select" id="measurementFreq">
-                                    <option value="5" selected>5 minutes</option>
-                                    <option value="10">10 minutes</option>
-                                    <option value="15">15 minutes</option>
-                                    <option value="30">30 minutes</option>
-                                </select>
+                                <label class="form-label">Fréquence de mesure (sec)</label>
+                                <input type="range" class="form-range" min="0" max="1000" step="10" value="300" id="measurementFreqRange">
+                                <span id="measurementFreqLabel">300 secondes</span>
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label">Type d'alerte</label>
@@ -368,6 +363,7 @@
                 this.classList.add('active');
                 currentPeriod = this.dataset.period;
                 loadPatientData();
+                loadConfig();
             });
         });
 
@@ -412,7 +408,31 @@
                 console.error('Erreur lors du chargement des données:', error);
                 showErrorMessage(error.message);
             }
-        }   
+        }
+
+        // Lors du chargement de la config :
+        async function loadConfig() {
+            fetch('http://192.168.1.159:3000/config')
+            .then(response => {
+                if (!response.ok) throw new Error('Erreur lors du chargement');
+                return response.json();
+            })
+            .then(config => {
+                // autres paramètres...
+
+                document.getElementById('measurementFreqRange').value = config.mesureFreq;
+                document.getElementById('measurementFreqLabel').textContent = config.mesureFreq + ' secondes';
+
+                // autres paramètres...
+            })
+            .catch(error => {
+                console.error('Erreur:', error);
+            });
+        }
+
+
+
+
         // Affichage d'un message quand il n'y a pas de données
         function showNoDataMessage() {
             // Réinitialiser les métriques
@@ -778,20 +798,32 @@
             document.getElementById('hydrationValue').textContent = this.value + '%';
         });
 
-        // Fonctions d'action
         function saveSettings() {
             const settings = {
-                hydrationThreshold: document.getElementById('hydrationThreshold').value,
-                measurementFreq: document.getElementById('measurementFreq').value,
-                soundAlert: document.getElementById('soundAlert').checked,
-                vibrationAlert: document.getElementById('vibrationAlert').checked,
-                lightAlert: document.getElementById('lightAlert').checked
+                // autres paramètres...
+                mesureFreq: parseInt(document.getElementById('measurementFreqRange').value),
+                // autres paramètres...
             };
-            
-            // Ici vous pourriez envoyer les paramètres au serveur
-            console.log('Paramètres sauvegardés:', settings);
-            alert('Paramètres sauvegardés avec succès!');
+
+            fetch('http://192.168.1.159:3000/config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(settings),
+            })
+            .then(response => {
+                if (!response.ok) throw new Error('Erreur lors de la sauvegarde');
+                return response.json();
+            })
+            .then(data => {
+                console.log('Sauvegarde réussie', data);
+            })
+            .catch(error => {
+                console.error('Erreur:', error);
+            });
         }
+
+
+
 
         function testAlert() {
             alert('Test d\'alerte envoyé au dispositif du patient');
@@ -803,6 +835,8 @@
 
         // Chargement initial et mise à jour périodique
         loadPatientData();
+        loadConfig();
+
         updateInterval = setInterval(loadPatientData, 30000); // Mise à jour toutes les 30 secondes
 
         // Nettoyage lors de la fermeture
