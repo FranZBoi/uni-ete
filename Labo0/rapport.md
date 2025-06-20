@@ -1,72 +1,86 @@
-# Rapport de conception – Système d’aide contre la déshydratation des personnes âgées
-
-**Réalisé par** :  
-Tom Andrivet  
-Francesco Corvaglia  
-Aymeric Gros
-
-**Dans le cadre de** :  
-Université d’été 2025  
-
+---
+author:
+  - Tom Andrivet
+  - Francesco Corvaglia
+  - Aymeric Gros
+title: "Rapport de conception – Système d’aide contre la déshydratation des personnes âgées"
+subtitle: "Université d'été 2025"
+autoSectionLabels: true
+autoEqnLabels: true
+eqnPrefix:
+  - "éq."
+  - "éqs."
+chapters: true
+numberSections: false
+chaptersDepth: 1
+sectionsDepth: 3
+lang: fr
+documentclass: article
+papersize: A4
+cref: false
+pandoc-numbering:
+  - category: TP
+urlcolor: blue
 ---
 
-## 1. Introduction et méthodologie
+\pagebreak
+
+# Introduction et méthodologie
 
 Ce document résume la démarche de conception et les choix techniques effectués pour créer un dispositif permettant de suivre l’hydratation des personnes âgées et de les inciter à boire plus souvent.
 
 La démarche de création a été répartie sur 5 jours, alternant phases de réflexion, conception technique et intégration logicielle.
 
----
+# Déroulé de la démarche
 
-## 2. Déroulé de la démarche
-
-### Jour 1 : Exploration des idées
+## Jour 1 : Exploration des idées
 
 Une séance de brainstorming a permis d’identifier plusieurs pistes :
+
 - **Objet connecté type gourde** : capteur intégré à un contenant.
 - **Dispositif à la ceinture** : capteurs fixés à la taille.
 - **Bracelet connecté** : option privilégiée pour sa discrétion et son port continu.
 
-### Jour 2 : Cadrage du projet
+## Jour 2 : Cadrage du projet
 
 La réflexion s’est centrée sur la conception d’un système **embarqué, discret, configurable à distance**, reposant sur des **capteurs cutanés** (sudation et température), associé à une **plateforme web** pour le suivi à distance par les soignants et les proches.
 
-### Jour 3 : Rédaction du cahier des charges
+## Jour 3 : Rédaction du cahier des charges
 
 Les besoins ont été formalisés :
+
 - Détection de signes de déshydratation à partir de données physiologiques indirects.
 - Rappel automatisé et intelligent.
 - Visualisation des données sur une interface web.
 - Respect du RGPD et des contraintes techniques (chiffrement, pseudonymisation, sécurité des accès).
 
-### Jour 4 : Première implémentation technique
+## Jour 4 : Première implémentation technique
 
 Travail en parallèle sur les éléments suivants :
+
 - **Capteur de température** connecté à une base de données.
 - Développement du **site web** de visualisation.
 - **Intégration des données** via une **API** pour la communication entre matériel et plateforme.
 
-### Jour 5 : Finalisation technique
+## Jour 5 : Finalisation technique
 
 - Intégration du **capteur d’humidité**.
 - **Affichage des données** en temps réel sur la plateforme web.
 - **Améliorations de l’interface** : ergonomie, affichage des graphiques, paramétrage.
 - **Mise en place du lien API bidirectionnel** : le site permet désormais de **configurer les capteurs à distance** (fréquence de mesure, seuils de déclenchement, modalités de rappel).
 
----
+# Objectifs fonctionnels atteints
 
-## 3. Objectifs fonctionnels atteints
+## Fonctionnalités implémentées :
 
-### Fonctionnalités implémentées :
 - **Mesure continue** de la température et de l’humidité de la peau.
 - **Déclenchement de rappels** (son, lumière, vibration) lorsque les données indiquent un risque de déshydratation.
 - **Connexion fillaire** entre le patch capteur et l’unité centrale.
 - **Affichage des données** sur une plateforme web simple.
 - **Paramétrage à distance** des seuils et types de rappels via l’interface web.
 
----
 
-## 4. Réflexion et logique produit
+# Réflexion et logique produit
 
 La conception du système s’appuie sur les principes suivants :
 
@@ -76,24 +90,21 @@ La conception du système s’appuie sur les principes suivants :
 - **Adaptabilité** : rappels configurables selon les profils patients et leurs données.
 - **Sécurité** : toutes les données sont pseudonymisées et stockées conformément aux exigences du RGPD et de la LPD suisse.
 
----
 
-## 5. Conclusion
+# Conclusion
 
 Le projet a permis de valider la faisabilité technique d’un système embarqué de suivi de l’hydratation en se basant sur des capteurs physiologiques non-intrusifs. Les bases techniques sont posées pour un futur prototype autonome, portable, et interconnecté. Les prochaines étapes incluraient l’amélioration de l’autonomie énergétique, l’intégration d’un design ergonomique, et des tests en situation réelle.
 
----
 
-## 6. Livrables
+# Livrables
 
 - Prototype filaire fonctionnel avec capteurs
 - Interface web de visualisation et paramétrage
 - Vidéo de présentation (pitch)
 - Présent rapport récapitulatif des réflexions et de la démarche
 
----
 
-## 7. Parcours utilisateur
+# Parcours utilisateur
 
 Le parcours utilisateur type est le suivant :
 
@@ -109,4 +120,3 @@ Le parcours utilisateur type est le suivant :
 
 6. **Périodicité du traitement** : Ce traitement est conçu pour être utilisé sur des **périodes définies** (quelques jours ou semaines), afin d’éviter une dépendance permanente au dispositif.
 
----
