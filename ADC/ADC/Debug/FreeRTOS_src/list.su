@@ -1,5 +1,0 @@
-list.c:69:6:vListInitialise	16	static
-list.c:89:6:vListInitialiseItem	16	static
-list.c:96:6:vListInsertEnd	24	static
-list.c:119:6:vListInsert	24	static
-list.c:176:6:vListRemove	24	static

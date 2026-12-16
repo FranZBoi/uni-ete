@@ -203,3 +203,8 @@ __marimo__/
 .DS_Store
 **/node_modules
 **/dist
+
+# Builds MCUXpresso
+**/Debug/
+**/Release/
+*.launch

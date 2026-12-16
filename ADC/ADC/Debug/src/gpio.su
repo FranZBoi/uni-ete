@@ -1,5 +1,0 @@
-core_cm3.h:928:22:NVIC_EnableIRQ	16	static
-gpio.c:22:6:EINT3_IRQHandler	16	static
-gpio.c:33:6:init_gpio	32	static
-gpio.c:62:6:set_gpio	24	static
-gpio.c:70:6:get_gpio	16	static

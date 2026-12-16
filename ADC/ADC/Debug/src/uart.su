@@ -1,2 +1,0 @@
-uart.c:20:6:uart0_init	24	static
-uart.c:44:6:uart0_send	16	static

@@ -1,93 +1,85 @@
-# Uni été
+# Système d'aide contre la déshydratation des personnes âgées
 
+Prototype réalisé en **5 jours** pendant l'**Université d'été 2025** de l'HEPIA. Des capteurs cutanés
+(température et humidité de la peau) mesurent en continu des signes indirects de déshydratation. Si le risque
+augmente, le dispositif **rappelle au patient de boire** (son, lumière, vibration), et les soignants suivent les
+mesures et **règlent les seuils à distance** depuis une plateforme web.
 
+📄 **[Rapport de conception (PDF)](rapport/Rapport.pdf)**
 
-## Getting started
+## Architecture
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
+```mermaid
+flowchart LR
+    subgraph Patient["Côté patient"]
+        T["Capteur BMP280<br/>(température)"] -- I2C --> RPI
+        H["Capteur YL-69<br/>(humidité)"] -- analogique --> LPC["LPC1769<br/>ADC, esclave I2C"]
+        LPC -- I2C --> RPI["Raspberry Pi<br/>app Python"]
+        RPI --> A["Alertes<br/>buzzer, LED, vibreur (simulé)"]
+    end
+    RPI -- "POST /mesures<br/>GET /config" --> API["API REST<br/>NestJS + TypeORM"]
+    API --> DB[("MySQL<br/>(Docker)")]
+    WEB["Site web soignants<br/>Express + EJS"] -- "GET /devices, /mesures<br/>/config" --> API
 ```
-cd existing_repo
-git remote add origin https://gitedu.hesge.ch/2024-2025/uni-ete.git
-git branch -M main
-git push -uf origin main
+
+- **Raspberry Pi** (Python) : il lit la température (BMP280 en I2C) et l'humidité, calcule un score d'hydratation
+  estimé, envoie les mesures à l'API et déclenche les alertes selon la configuration reçue (type d'alerte, seuil,
+  fréquence de mesure).
+- **LPC1769** (C) : le Raspberry Pi n'a pas de convertisseur analogique, donc le LPC lit le capteur d'humidité
+  YL-69 avec son ADC et transmet la valeur en tant qu'**esclave I2C**.
+- **API REST** (NestJS, TypeORM, MySQL) : elle gère les dispositifs, les mesures et les types de mesure, plus une
+  route de configuration lue par le Raspberry Pi.
+- **Site web** (Express, EJS) : un tableau de bord des patients, avec l'historique des mesures et la configuration
+  des alertes à distance.
+
+### Modèle de données
+
+![Modèle de données](database/mcd.png)
+
+## Lancement
+
+```bash
+# Base de données MySQL + phpMyAdmin (http://localhost:8080)
+docker compose up -d
+
+# API (port 3000)
+cd api && yarn install && yarn start
+
+# Site web
+cd web && npm install && npm start
 ```
 
-## Integrate with your tools
+Côté matériel, le firmware du LPC1769 est un projet MCUXpresso (`ADC/`), et l'application du Raspberry Pi se lance
+avec `python3 Prog/app.py` (dépendances : `bmp280`, `smbus2`, `RPi.GPIO`, `requests`).
 
-- [ ] [Set up project integrations](https://gitedu.hesge.ch/2024-2025/uni-ete/-/settings/integrations)
+> L'adresse de l'API (`192.168.1.159`) est écrite en dur dans `Prog/app.py`, `web/app.js` et `web/views/patient.ejs`, et les identifiants
+> MySQL de `docker-compose.yml` sont des valeurs de développement local. Pensez à les adapter.
 
-## Collaborate with your team
+## Structure
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+| Dossier | Contenu |
+|---|---|
+| `Prog/` | Application du Raspberry Pi : lecture des capteurs, envoi à l'API, alertes |
+| `Capteurs/` | Scripts de test des capteurs (BMP280, AM2320, YL-69) |
+| `alerte/` | Test du buzzer |
+| `ADC/` | Firmware LPC1769 : lecture ADC et esclave I2C |
+| `api/` | API REST NestJS |
+| `web/` | Site web pour les soignants |
+| `database/` | Modèle de données |
+| `rapport/` | Rapport de conception (sources et PDF) |
 
-## Test and Deploy
+## Limites du prototype
 
-Use the built-in continuous integration in GitLab.
+Le prototype est filaire et le score d'hydratation est une heuristique simple basée sur la température et
+l'humidité de la peau, pas un modèle validé médicalement. Les pistes pour la suite, détaillées dans le rapport :
+un dispositif portable et autonome, une meilleure autonomie énergétique et des tests en situation réelle.
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+## Auteurs
 
-***
+Université d'été 2025, HEPIA (HES-SO Genève).
 
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+| Auteur | Partie principale |
+|---|---|
+| **Tom Andrivet** | API NestJS et base de données, firmware ADC/I2C du LPC1769 |
+| **Aymeric Gros** | Site web (tableau de bord, suivi patient, configuration) |
+| **Francesco Corvaglia** | Raspberry Pi : intégration des capteurs, application Python (mesures, configuration, alertes) |
